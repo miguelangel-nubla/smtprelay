@@ -14,4 +14,4 @@ jobs:
         with:
           repository: decke/smtprelay
       - uses: ko-build/setup-ko@main
-      - run: ko build
+      - run: ko build --bare --platform=all
