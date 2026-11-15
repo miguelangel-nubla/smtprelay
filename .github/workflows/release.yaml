@@ -35,12 +35,19 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      actions: write # keep the schedule alive (below)
+      contents: write # GitHub release per upstream version
       packages: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/smtprelay
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+
+      # GitHub disables scheduled workflows of a public repository after 60 days without activity, and upstream
+      # can go months between releases. Enabling the workflow again on every run resets that timer.
+      - name: Keep the schedule enabled
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/release.yaml/enable"
 
       - name: Latest upstream release
         id: upstream
@@ -78,6 +85,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - if: steps.published.outputs.skip != 'true'
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -103,3 +111,26 @@ jobs:
             index:org.opencontainers.image.description=decke/smtprelay ${{ steps.upstream.outputs.tag }} built from source on an empty image, with smtpcheck
             index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
             index:org.opencontainers.image.licenses=MIT
+
+      # One GitHub release per upstream version, created once (a rebuild of the same version keeps it).
+      - name: GitHub release
+        if: steps.published.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG exists"
+            exit 0
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "smtprelay $TAG" --notes "$(cat <<EOF
+          Image of [decke/smtprelay $TAG](https://github.com/decke/smtprelay/releases/tag/$TAG) (see its release notes for the changes), built from source on an empty image with smtpcheck.
+
+          \`\`\`
+          $IMAGE:$TAG
+          $IMAGE@$DIGEST
+          \`\`\`
+
+          Platforms: linux/amd64, linux/arm64. SBOM and provenance attestations attached to the image.
+          EOF
+          )"

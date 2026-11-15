@@ -12,9 +12,11 @@ ghcr.io/miguelangel-nubla/smtprelay:v1.14.0   # also v1.14, v1, latest
   `linux/arm64`.
 - **Same build as upstream's binaries:** the release tag, `CGO_ENABLED=0`,
   `-X main.appVersion=<tag> -X main.buildTime=<tagged commit time>`.
-- **Follows upstream:** a daily workflow builds an image when upstream publishes a new release. A push to `main`
-  or a manual run rebuilds the latest release. Each image is one multi-platform index with SBOM and provenance
-  attestations.
+- **Follows upstream, unattended:** a daily workflow builds an image when upstream publishes a new release, and
+  creates a GitHub release here with the same tag, linking upstream's notes and giving the image digest. A push to
+  `main` or a manual run rebuilds the latest release. Each image is one multi-platform index with SBOM and
+  provenance attestations. Every run re-enables its own workflow, because GitHub switches off schedules in public
+  repositories after 60 days without activity, and upstream can go longer between releases.
 
 ## Binaries
 
