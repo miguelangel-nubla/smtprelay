@@ -48,6 +48,8 @@ services:
       # with Ofelia: send the check message every 5 hours
       ofelia.enabled: "true"
       ofelia.job-exec.check.schedule: "12 */5 * * *"
+      # the image has no /etc/passwd: run as its uid, Ofelia's default user "nobody" does not exist in it
+      ofelia.job-exec.check.user: "65532"
       ofelia.job-exec.check.command: >-
         /smtpcheck -server smtp.example.com:465 -auth-file /data/check-auth
         -to <uuid>@hc-ping.com -message /data/email.txt
