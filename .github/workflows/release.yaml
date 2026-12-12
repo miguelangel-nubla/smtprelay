@@ -38,6 +38,8 @@ jobs:
       actions: write # keep the schedule alive (below)
       contents: write # GitHub release per upstream version
       packages: write
+      id-token: write # sign the provenance attestation
+      attestations: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/smtprelay
       GH_TOKEN: ${{ github.token }}
@@ -112,6 +114,16 @@ jobs:
             index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
             index:org.opencontainers.image.licenses=MIT
 
+      # Signed build provenance, stored next to the image: lets `cosign verify` / `gh attestation verify`
+      # prove the image was built by this workflow.
+      - name: Attest build provenance
+        if: steps.published.outputs.skip != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
       # One GitHub release per upstream version, created once (a rebuild of the same version keeps it).
       - name: GitHub release
         if: steps.published.outputs.skip != 'true'
@@ -131,6 +143,6 @@ jobs:
           $IMAGE@$DIGEST
           \`\`\`
 
-          Platforms: linux/amd64, linux/arm64. SBOM and provenance attestations attached to the image.
+          Platforms: linux/amd64, linux/arm64. SBOM and provenance attached to the image; signed build provenance: \`gh attestation verify oci://$IMAGE@$DIGEST --owner $GITHUB_REPOSITORY_OWNER\`.
           EOF
           )"
